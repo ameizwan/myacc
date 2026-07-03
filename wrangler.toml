@@ -1,0 +1,8 @@
+name = "my-accounting"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "accounting-db"
+database_id = "d324dae6-38b7-4dca-a57e-d2da5ef77f06"

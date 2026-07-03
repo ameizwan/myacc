@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Accounting</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="auth-page" style="display:none;">
+    <div class="auth-box">
+        <h2>My Accounting</h2>
+        <p id="loginError" class="alert" style="display:none;"></p>
+        <form id="loginForm">
+            <label>Email</label>
+            <input type="email" id="loginEmail" required autofocus>
+            <label>Password</label>
+            <input type="password" id="loginPassword" required>
+            <button type="submit" class="btn">Log In</button>
+        </form>
+    </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell" class="app-shell" style="display:none;">
+    <aside class="sidebar">
+        <div class="brand" id="brandArea">
+            <img id="brandLogo" src="" alt="" style="display:none;">
+            <span id="brandName">My Accounting</span>
+        </div>
+        <nav id="navLinks">
+            <a data-target="dashboard" class="active">Dashboard</a>
+            <a data-target="invoices">Invoices</a>
+            <a data-target="quotations">Quotations</a>
+            <a data-target="payments">Payments</a>
+            <a data-target="expenses">Expenses</a>
+            <a data-target="customers">Customers</a>
+            <a data-target="settings" class="admin-only">Settings</a>
+            <a data-target="users" class="admin-only">Users</a>
+            <div class="nav-divider">Purchases</div>
+            <a data-target="suppliers">Suppliers</a>
+            <a data-target="purchaseOrders">Purchase Orders</a>
+            <a data-target="bills">Bills</a>
+            <a data-target="billPayments">Bill Payments</a>
+            <div class="nav-divider">Banking</div>
+            <a data-target="bankAccounts">Bank Accounts</a>
+            <div class="nav-divider">Accounting</div>
+            <a data-target="chartOfAccounts">Chart of Accounts</a>
+            <a data-target="journal">Journal</a>
+            <a data-target="reports">Reports</a>
+            <div class="nav-divider">HR</div>
+            <a data-target="employees">Employees</a>
+            <a data-target="leave">Leave</a>
+            <a data-target="payroll">Payroll</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span id="userName">User</span>
+            <a id="logoutBtn">Logout</a>
+        </div>
+    </aside>
+    <main class="content">
+
+        <!-- DASHBOARD -->
+        <section class="section active-section" id="dashboard">
+            <div class="page-header"><div><h1>Dashboard</h1><p class="subtitle" id="dashSubtitle"></p></div>
+                <a class="btn secondary" data-target="reports">Generate Report</a></div>
+            <div class="cards" id="dashCards"></div>
+            <div class="panel"><h2>Recent Invoices</h2><table id="dashInvoicesTable"></table></div>
+            <div class="panel"><h2>Recent Payments</h2><table id="dashPaymentsTable"></table></div>
+        </section>
+
+        <!-- CUSTOMERS -->
+        <section class="section" id="customers">
+            <div class="page-header"><h1>Customers</h1></div>
+            <div class="panel">
+                <h2>Add Customer</h2>
+                <form id="customerForm">
+                    <div class="form-row"><div><label>Name</label><input type="text" name="name" required></div><div><label>Company</label><input type="text" name="company"></div></div>
+                    <div class="form-row"><div><label>Email</label><input type="email" name="email"></div><div><label>Phone</label><input type="text" name="phone"></div></div>
+                    <label>Address</label><textarea name="address" rows="2"></textarea>
+                    <div class="form-actions"><button type="submit" class="btn">Add Customer</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2 id="customersCount">All Customers</h2><table id="customersTable"></table></div>
+        </section>
+
+        <!-- INVOICES -->
+        <section class="section" id="invoices">
+            <div class="page-header"><h1>Invoices</h1><a class="btn" id="newInvoiceBtn">+ New Invoice</a></div>
+            <div class="filters" id="invoiceFilters">
+                <span class="muted">Filter:</span>
+                <a class="btn secondary small" data-status="">All</a>
+                <a class="btn secondary small" data-status="unpaid">Unpaid</a>
+                <a class="btn secondary small" data-status="partial">Partial</a>
+                <a class="btn secondary small" data-status="paid">Paid</a>
+                <a class="btn secondary small" data-status="overdue">Overdue</a>
+            </div>
+            <div class="panel"><table id="invoicesTable"></table></div>
+        </section>
+
+        <!-- INVOICE FORM (hidden until opened) -->
+        <section class="section" id="invoiceFormSection">
+            <div class="page-header"><h1 id="invoiceFormTitle">New Invoice</h1></div>
+            <div class="panel">
+                <form id="invoiceForm">
+                    <input type="hidden" id="invoiceEditId">
+                    <div class="form-row">
+                        <div><label>Customer</label><select id="invoiceCustomer" required></select></div>
+                        <div><label>Tax %</label><input type="number" step="0.01" id="invoiceTaxPercent" value="0"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Invoice Date</label><input type="date" id="invoiceDate" required></div>
+                        <div><label>Due Date</label><input type="date" id="invoiceDueDate"></div>
+                    </div>
+                    <label>Line Items</label>
+                    <table class="items-table">
+                        <thead><tr><th>Description</th><th style="width:80px">Qty</th><th style="width:120px">Unit Price</th><th style="width:120px">Line Total</th><th></th></tr></thead>
+                        <tbody id="invoiceItemsBody"></tbody>
+                    </table>
+                    <button type="button" class="btn secondary small add-row-btn" id="invoiceAddRow">+ Add Line</button>
+                    <div style="text-align:right;margin-top:16px;font-size:14px;">
+                        <div>Subtotal: <strong id="invoiceSubtotal">0.00</strong></div>
+                        <div>Tax: <strong id="invoiceTax">0.00</strong></div>
+                        <div style="font-size:18px;margin-top:4px;">Total: <strong id="invoiceTotal">0.00</strong></div>
+                    </div>
+                    <label>Notes</label><textarea id="invoiceNotes" rows="2"></textarea>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">Save Invoice</button>
+                        <a class="btn secondary" data-target="invoices">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- QUOTATIONS -->
+        <section class="section" id="quotations">
+            <div class="page-header"><h1>Quotations</h1><a class="btn" id="newQuoteBtn">+ New Quotation</a></div>
+            <div class="filters" id="quoteFilters">
+                <span class="muted">Filter:</span>
+                <a class="btn secondary small" data-status="">All</a>
+                <a class="btn secondary small" data-status="draft">Draft</a>
+                <a class="btn secondary small" data-status="sent">Sent</a>
+                <a class="btn secondary small" data-status="accepted">Accepted</a>
+                <a class="btn secondary small" data-status="converted">Converted</a>
+            </div>
+            <div class="panel"><table id="quotationsTable"></table></div>
+        </section>
+
+        <section class="section" id="quoteFormSection">
+            <div class="page-header"><h1 id="quoteFormTitle">New Quotation</h1></div>
+            <div class="panel">
+                <form id="quoteForm">
+                    <input type="hidden" id="quoteEditId">
+                    <div class="form-row">
+                        <div><label>Customer</label><select id="quoteCustomer" required></select></div>
+                        <div><label>Tax %</label><input type="number" step="0.01" id="quoteTaxPercent" value="0"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Quote Date</label><input type="date" id="quoteDate" required></div>
+                        <div><label>Valid Until</label><input type="date" id="quoteValidUntil"></div>
+                    </div>
+                    <label>Line Items</label>
+                    <table class="items-table">
+                        <thead><tr><th>Description</th><th style="width:80px">Qty</th><th style="width:120px">Unit Price</th><th style="width:120px">Line Total</th><th></th></tr></thead>
+                        <tbody id="quoteItemsBody"></tbody>
+                    </table>
+                    <button type="button" class="btn secondary small add-row-btn" id="quoteAddRow">+ Add Line</button>
+                    <div style="text-align:right;margin-top:16px;font-size:14px;">
+                        <div>Subtotal: <strong id="quoteSubtotal">0.00</strong></div>
+                        <div>Tax: <strong id="quoteTax">0.00</strong></div>
+                        <div style="font-size:18px;margin-top:4px;">Total: <strong id="quoteTotal">0.00</strong></div>
+                    </div>
+                    <label>Notes</label><textarea id="quoteNotes" rows="2"></textarea>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">Save Quotation</button>
+                        <a class="btn secondary" data-target="quotations">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- PAYMENTS -->
+        <section class="section" id="payments">
+            <div class="page-header"><h1>Payments</h1></div>
+            <div class="panel">
+                <h2>Record Payment</h2>
+                <form id="paymentForm">
+                    <label>Invoice</label>
+                    <select id="paymentInvoice" required></select>
+                    <div class="form-row">
+                        <div><label>Amount</label><input type="number" step="0.01" name="amount" required></div>
+                        <div><label>Payment Date</label><input type="date" name="payment_date" required></div>
+                    </div>
+                    <label>Deposit To</label>
+                    <select id="paymentBankAccount"></select>
+                    <div class="form-row">
+                        <div><label>Method</label>
+                            <select name="method">
+                                <option value="bank_transfer">Bank Transfer</option>
+                                <option value="cash">Cash</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="online">Online</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div><label>Reference No.</label><input type="text" name="reference"></div>
+                    </div>
+                    <label>Notes</label><textarea name="notes" rows="2"></textarea>
+                    <div class="form-actions"><button type="submit" class="btn">Record Payment</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2>Payment History</h2><table id="paymentsTable"></table></div>
+        </section>
+
+        <!-- EXPENSES -->
+        <section class="section" id="expenses">
+            <div class="page-header"><h1>Expenses</h1></div>
+            <div class="panel">
+                <h2>Add Expense</h2>
+                <form id="expenseForm">
+                    <div class="form-row">
+                        <div><label>Category</label><select id="expenseCategory"></select></div>
+                        <div><label>Amount</label><input type="number" step="0.01" name="amount" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Date</label><input type="date" name="expense_date" required></div>
+                        <div><label>Description</label><input type="text" name="description"></div>
+                    </div>
+                    <label>Paid From</label>
+                    <select id="expenseBankAccount"></select>
+                    <div class="form-actions"><button type="submit" class="btn">Add Expense</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2>All Expenses</h2><table id="expensesTable"></table></div>
+        </section>
+
+        <!-- SUPPLIERS -->
+        <section class="section" id="suppliers">
+            <div class="page-header"><h1>Suppliers</h1></div>
+            <div class="panel">
+                <h2>Add Supplier</h2>
+                <form id="supplierForm">
+                    <div class="form-row"><div><label>Name</label><input type="text" name="name" required></div><div><label>Company</label><input type="text" name="company"></div></div>
+                    <div class="form-row"><div><label>Email</label><input type="email" name="email"></div><div><label>Phone</label><input type="text" name="phone"></div></div>
+                    <label>Address</label><textarea name="address" rows="2"></textarea>
+                    <div class="form-actions"><button type="submit" class="btn">Add Supplier</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2 id="suppliersCount">All Suppliers</h2><table id="suppliersTable"></table></div>
+        </section>
+
+        <!-- PURCHASE ORDERS -->
+        <section class="section" id="purchaseOrders">
+            <div class="page-header"><h1>Purchase Orders</h1><a class="btn" id="newPOBtn">+ New Purchase Order</a></div>
+            <div class="filters" id="poFilters">
+                <span class="muted">Filter:</span>
+                <a class="btn secondary small" data-status="">All</a>
+                <a class="btn secondary small" data-status="draft">Draft</a>
+                <a class="btn secondary small" data-status="sent">Sent</a>
+                <a class="btn secondary small" data-status="accepted">Accepted</a>
+                <a class="btn secondary small" data-status="converted">Converted</a>
+            </div>
+            <div class="panel"><table id="poTable"></table></div>
+        </section>
+
+        <section class="section" id="poFormSection">
+            <div class="page-header"><h1 id="poFormTitle">New Purchase Order</h1></div>
+            <div class="panel">
+                <form id="poForm">
+                    <input type="hidden" id="poEditId">
+                    <div class="form-row">
+                        <div><label>Supplier</label><select id="poSupplier" required></select></div>
+                        <div><label>Tax %</label><input type="number" step="0.01" id="poTaxPercent" value="0"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>PO Date</label><input type="date" id="poDate" required></div>
+                        <div><label>Valid Until</label><input type="date" id="poValidUntil"></div>
+                    </div>
+                    <label>Line Items</label>
+                    <table class="items-table">
+                        <thead><tr><th>Description</th><th style="width:160px">Account</th><th style="width:80px">Qty</th><th style="width:120px">Unit Price</th><th style="width:120px">Line Total</th><th></th></tr></thead>
+                        <tbody id="poItemsBody"></tbody>
+                    </table>
+                    <button type="button" class="btn secondary small add-row-btn" id="poAddRow">+ Add Line</button>
+                    <div style="text-align:right;margin-top:16px;font-size:14px;">
+                        <div>Subtotal: <strong id="poSubtotal">0.00</strong></div>
+                        <div>Tax: <strong id="poTax">0.00</strong></div>
+                        <div style="font-size:18px;margin-top:4px;">Total: <strong id="poTotal">0.00</strong></div>
+                    </div>
+                    <label>Notes</label><textarea id="poNotes" rows="2"></textarea>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">Save Purchase Order</button>
+                        <a class="btn secondary" data-target="purchaseOrders">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- BILLS -->
+        <section class="section" id="bills">
+            <div class="page-header"><h1>Bills</h1><a class="btn" id="newBillBtn">+ New Bill</a></div>
+            <div class="filters" id="billFilters">
+                <span class="muted">Filter:</span>
+                <a class="btn secondary small" data-status="">All</a>
+                <a class="btn secondary small" data-status="unpaid">Unpaid</a>
+                <a class="btn secondary small" data-status="partial">Partial</a>
+                <a class="btn secondary small" data-status="paid">Paid</a>
+                <a class="btn secondary small" data-status="overdue">Overdue</a>
+            </div>
+            <div class="panel"><table id="billsTable"></table></div>
+        </section>
+
+        <!-- BILL FORM (hidden until opened) -->
+        <section class="section" id="billFormSection">
+            <div class="page-header"><h1 id="billFormTitle">New Bill</h1></div>
+            <div class="panel">
+                <form id="billForm">
+                    <input type="hidden" id="billEditId">
+                    <div class="form-row">
+                        <div><label>Supplier</label><select id="billSupplier" required></select></div>
+                        <div><label>Tax %</label><input type="number" step="0.01" id="billTaxPercent" value="0"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Bill Date</label><input type="date" id="billDate" required></div>
+                        <div><label>Due Date</label><input type="date" id="billDueDate"></div>
+                    </div>
+                    <label>Line Items</label>
+                    <table class="items-table">
+                        <thead><tr><th>Description</th><th style="width:160px">Account</th><th style="width:80px">Qty</th><th style="width:120px">Unit Price</th><th style="width:120px">Line Total</th><th></th></tr></thead>
+                        <tbody id="billItemsBody"></tbody>
+                    </table>
+                    <button type="button" class="btn secondary small add-row-btn" id="billAddRow">+ Add Line</button>
+                    <div style="text-align:right;margin-top:16px;font-size:14px;">
+                        <div>Subtotal: <strong id="billSubtotal">0.00</strong></div>
+                        <div>Tax: <strong id="billTax">0.00</strong></div>
+                        <div style="font-size:18px;margin-top:4px;">Total: <strong id="billTotal">0.00</strong></div>
+                    </div>
+                    <label>Notes</label><textarea id="billNotes" rows="2"></textarea>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">Save Bill</button>
+                        <a class="btn secondary" data-target="bills">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- BILL PAYMENTS -->
+        <section class="section" id="billPayments">
+            <div class="page-header"><h1>Bill Payments</h1></div>
+            <div class="panel">
+                <h2>Record Payment</h2>
+                <form id="billPaymentForm">
+                    <label>Bill</label>
+                    <select id="billPaymentBill" required></select>
+                    <div class="form-row">
+                        <div><label>Amount</label><input type="number" step="0.01" name="amount" required></div>
+                        <div><label>Payment Date</label><input type="date" name="payment_date" required></div>
+                    </div>
+                    <label>Pay From</label>
+                    <select id="billPaymentBankAccount"></select>
+                    <div class="form-row">
+                        <div><label>Method</label>
+                            <select name="method">
+                                <option value="bank_transfer">Bank Transfer</option>
+                                <option value="cash">Cash</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="online">Online</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div><label>Reference No.</label><input type="text" name="reference"></div>
+                    </div>
+                    <label>Notes</label><textarea name="notes" rows="2"></textarea>
+                    <div class="form-actions"><button type="submit" class="btn">Record Payment</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2>Payment History</h2><table id="billPaymentsTable"></table></div>
+        </section>
+
+        <!-- REPORTS -->
+        <section class="section" id="reports">
+            <div class="page-header"><h1>Reports</h1></div>
+            <div class="filters" id="reportTabs">
+                <a class="btn secondary small active" data-report-tab="monthly">Monthly Summary</a>
+                <a class="btn secondary small" data-report-tab="trial-balance">Trial Balance</a>
+                <a class="btn secondary small" data-report-tab="profit-loss">Profit &amp; Loss</a>
+                <a class="btn secondary small" data-report-tab="balance-sheet">Balance Sheet</a>
+            </div>
+
+            <div id="reportPane-monthly">
+                <div class="panel">
+                    <form id="reportMonthForm" style="display:flex;gap:12px;align-items:flex-end;">
+                        <div><label>Select Month</label><input type="month" id="reportMonth"></div>
+                        <button type="submit" class="btn secondary">View</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <h2 id="reportExportTitle">Export Report</h2>
+                    <p class="subtitle">Includes revenue, expenses, invoice status breakdown, and payment detail for the selected month.</p>
+                    <div class="form-actions">
+                        <button class="btn" id="downloadPdfBtn" type="button">Download PDF</button>
+                        <button class="btn secondary" id="downloadExcelBtn" type="button">Download Excel</button>
+                    </div>
+                </div>
+                <div class="cards" id="reportCards"></div>
+            </div>
+
+            <div id="reportPane-trial-balance" style="display:none;">
+                <div class="panel">
+                    <form id="tbForm" style="display:flex;gap:12px;align-items:flex-end;">
+                        <div><label>As Of</label><input type="date" id="tbAsOf"></div>
+                        <button type="submit" class="btn secondary">View</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <h2>Export Trial Balance</h2>
+                    <div class="form-actions">
+                        <button class="btn" id="downloadTbPdfBtn" type="button">Download PDF</button>
+                        <button class="btn secondary" id="downloadTbExcelBtn" type="button">Download Excel</button>
+                    </div>
+                </div>
+                <div class="panel"><table id="tbTable"></table></div>
+            </div>
+
+            <div id="reportPane-profit-loss" style="display:none;">
+                <div class="panel">
+                    <form id="plForm" style="display:flex;gap:12px;align-items:flex-end;">
+                        <div><label>From</label><input type="date" id="plFrom"></div>
+                        <div><label>To</label><input type="date" id="plTo"></div>
+                        <button type="submit" class="btn secondary">View</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <h2>Export Profit &amp; Loss</h2>
+                    <div class="form-actions">
+                        <button class="btn" id="downloadPlPdfBtn" type="button">Download PDF</button>
+                        <button class="btn secondary" id="downloadPlExcelBtn" type="button">Download Excel</button>
+                    </div>
+                </div>
+                <div class="cards" id="plCards"></div>
+                <div class="panel"><table id="plTable"></table></div>
+            </div>
+
+            <div id="reportPane-balance-sheet" style="display:none;">
+                <div class="panel">
+                    <form id="bsForm" style="display:flex;gap:12px;align-items:flex-end;">
+                        <div><label>As Of</label><input type="date" id="bsAsOf"></div>
+                        <button type="submit" class="btn secondary">View</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <h2>Export Balance Sheet</h2>
+                    <div class="form-actions">
+                        <button class="btn" id="downloadBsPdfBtn" type="button">Download PDF</button>
+                        <button class="btn secondary" id="downloadBsExcelBtn" type="button">Download Excel</button>
+                    </div>
+                </div>
+                <div class="cards" id="bsCards"></div>
+                <div class="panel"><h2>Assets</h2><table id="bsAssetsTable"></table></div>
+                <div class="panel"><h2>Liabilities</h2><table id="bsLiabilitiesTable"></table></div>
+                <div class="panel"><h2>Equity</h2><table id="bsEquityTable"></table></div>
+            </div>
+        </section>
+
+        <!-- BANK ACCOUNTS -->
+        <section class="section" id="bankAccounts">
+            <div class="page-header"><h1>Bank Accounts</h1></div>
+            <div class="panel admin-only">
+                <h2>Add Bank Account</h2>
+                <form id="bankAccountForm">
+                    <div class="form-row">
+                        <div><label>Name</label><input type="text" name="name" required></div>
+                        <div><label>Bank Name</label><input type="text" name="bank_name"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Account Number</label><input type="text" name="account_number"></div>
+                        <div><label>Opening Balance</label><input type="number" step="0.01" name="opening_balance" value="0"></div>
+                    </div>
+                    <div class="form-actions"><button type="submit" class="btn">Add Bank Account</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2 id="bankAccountsCount">All Bank Accounts</h2><table id="bankAccountsTable"></table></div>
+        </section>
+
+        <!-- BANK REGISTER (detail view) -->
+        <section class="section" id="bankRegisterSection">
+            <div class="page-header"><h1 id="bankRegisterTitle">Register</h1><a class="btn secondary" data-target="bankAccounts">Back</a></div>
+
+            <div class="panel admin-only">
+                <h2>Record Deposit / Withdrawal / Transfer</h2>
+                <form id="bankTxnForm">
+                    <input type="hidden" id="bankTxnAccountId">
+                    <div class="form-row">
+                        <div><label>Type</label>
+                            <select id="bankTxnType">
+                                <option value="deposit">Deposit</option>
+                                <option value="withdrawal">Withdrawal</option>
+                                <option value="transfer">Transfer</option>
+                            </select>
+                        </div>
+                        <div><label>Date</label><input type="date" id="bankTxnDate" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div id="bankTxnOtherAccountWrap"><label>Account</label><select id="bankTxnOtherAccount"></select></div>
+                        <div id="bankTxnToBankWrap" style="display:none;"><label>To Bank Account</label><select id="bankTxnToBank"></select></div>
+                        <div><label>Amount</label><input type="number" step="0.01" id="bankTxnAmount"></div>
+                    </div>
+                    <label>Memo</label><input type="text" id="bankTxnMemo">
+                    <div class="form-actions"><button type="submit" class="btn">Save Transaction</button></div>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h2>Reconcile from CSV</h2>
+                <p class="subtitle">Upload a CSV with columns: date, description, amount (positive = money in, negative = money out).</p>
+                <input type="file" id="bankReconcileFile" accept=".csv">
+                <div class="form-actions"><button type="button" class="btn secondary" id="bankReconcileBtn">Import &amp; Match</button></div>
+                <div id="bankReconcileResults"></div>
+            </div>
+
+            <div class="panel">
+                <h2>Transactions</h2>
+                <table id="bankRegisterTable"></table>
+            </div>
+        </section>
+
+        <!-- CHART OF ACCOUNTS -->
+        <section class="section" id="chartOfAccounts">
+            <div class="page-header"><h1>Chart of Accounts</h1></div>
+            <div class="panel admin-only">
+                <h2>Add Account</h2>
+                <form id="accountForm">
+                    <div class="form-row">
+                        <div><label>Code</label><input type="text" name="code" required></div>
+                        <div><label>Name</label><input type="text" name="name" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Type</label>
+                            <select name="type">
+                                <option value="asset">Asset</option>
+                                <option value="liability">Liability</option>
+                                <option value="equity">Equity</option>
+                                <option value="income">Income</option>
+                                <option value="expense">Expense</option>
+                            </select>
+                        </div>
+                        <div><label>Normal Balance</label>
+                            <select name="normal_balance">
+                                <option value="debit">Debit</option>
+                                <option value="credit">Credit</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions"><button type="submit" class="btn">Add Account</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2 id="accountsCount">All Accounts</h2><table id="accountsTable"></table></div>
+        </section>
+
+        <!-- JOURNAL -->
+        <section class="section" id="journal">
+            <div class="page-header"><h1>Journal</h1><a class="btn admin-only" id="newJournalBtn">+ New Manual Entry</a></div>
+            <div class="filters" id="journalFilters">
+                <span class="muted">Filter:</span>
+                <a class="btn secondary small" data-source-type="">All</a>
+                <a class="btn secondary small" data-source-type="invoice">Invoices</a>
+                <a class="btn secondary small" data-source-type="payment">Payments</a>
+                <a class="btn secondary small" data-source-type="expense">Expenses</a>
+                <a class="btn secondary small" data-source-type="payroll_run">Payroll</a>
+                <a class="btn secondary small" data-source-type="bill">Bills</a>
+                <a class="btn secondary small" data-source-type="bill_payment">Bill Payments</a>
+                <a class="btn secondary small" data-source-type="manual">Manual</a>
+            </div>
+            <div class="panel"><table id="journalTable"></table></div>
+        </section>
+
+        <!-- JOURNAL ENTRY FORM (manual entries) -->
+        <section class="section" id="journalFormSection">
+            <div class="page-header"><h1>New Manual Journal Entry</h1></div>
+            <div class="panel">
+                <form id="journalForm">
+                    <div class="form-row">
+                        <div><label>Date</label><input type="date" id="journalDate" required></div>
+                        <div><label>Memo</label><input type="text" id="journalMemo"></div>
+                    </div>
+                    <label>Lines</label>
+                    <table class="items-table">
+                        <thead><tr><th>Account</th><th style="width:120px">Debit</th><th style="width:120px">Credit</th><th></th></tr></thead>
+                        <tbody id="journalLinesBody"></tbody>
+                    </table>
+                    <button type="button" class="btn secondary small add-row-btn" id="journalAddRow">+ Add Line</button>
+                    <div style="text-align:right;margin-top:16px;font-size:14px;">
+                        <div>Total Debit: <strong id="journalTotalDebit">0.00</strong></div>
+                        <div>Total Credit: <strong id="journalTotalCredit">0.00</strong></div>
+                        <div id="journalBalanceWarning" class="alert" style="display:none;margin-top:8px;">Entry does not balance — total debit must equal total credit.</div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn" id="journalSubmitBtn">Save Entry</button>
+                        <a class="btn secondary" data-target="journal">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- JOURNAL ENTRY DETAIL (read-only) -->
+        <section class="section" id="journalDetailSection">
+            <div class="page-header"><h1 id="journalDetailTitle">Journal Entry</h1></div>
+            <div class="panel"><table id="journalDetailTable"></table></div>
+            <div class="form-actions"><a class="btn secondary" data-target="journal">Back</a></div>
+        </section>
+
+        <!-- EMPLOYEES -->
+        <section class="section" id="employees">
+            <div class="page-header"><h1>Employees</h1></div>
+            <div class="panel">
+                <h2>Add Employee</h2>
+                <form id="employeeForm">
+                    <div class="form-row"><div><label>Employee No. (blank = auto)</label><input type="text" name="employee_no" placeholder="EMP-2026-0001"></div><div><label>Full Name</label><input type="text" name="name" required></div></div>
+                    <div class="form-row"><div><label>IC No.</label><input type="text" name="ic_no"></div><div><label>Position</label><input type="text" name="position"></div></div>
+                    <div class="form-row"><div><label>Department</label><input type="text" name="department"></div><div><label>Join Date</label><input type="date" name="join_date"></div></div>
+                    <div class="form-row"><div><label>Email</label><input type="email" name="email"></div><div><label>Phone</label><input type="text" name="phone"></div></div>
+                    <div class="form-row"><div><label>Basic Salary (Monthly)</label><input type="number" step="0.01" name="basic_salary" required></div><div><label>Bank Name</label><input type="text" name="bank_name"></div></div>
+                    <label>Bank Account No.</label><input type="text" name="bank_account">
+                    <div class="form-actions"><button type="submit" class="btn">Add Employee</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2 id="employeesCount">All Employees</h2><table id="employeesTable"></table></div>
+        </section>
+
+        <!-- LEAVE -->
+        <section class="section" id="leave">
+            <div class="page-header"><h1>Leave Requests</h1></div>
+            <div class="panel">
+                <h2>New Leave Request</h2>
+                <form id="leaveForm">
+                    <div class="form-row">
+                        <div><label>Employee</label><select id="leaveEmployee" required></select></div>
+                        <div><label>Leave Type</label>
+                            <select name="leave_type">
+                                <option value="annual">Annual</option>
+                                <option value="medical">Medical</option>
+                                <option value="emergency">Emergency</option>
+                                <option value="unpaid">Unpaid</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row"><div><label>Start Date</label><input type="date" name="start_date" required></div><div><label>End Date</label><input type="date" name="end_date" required></div></div>
+                    <label>Reason</label><textarea name="reason" rows="2"></textarea>
+                    <div class="form-actions"><button type="submit" class="btn">Submit Request</button></div>
+                </form>
+            </div>
+            <div class="filters" id="leaveFilters">
+                <span class="muted">Filter:</span>
+                <a class="btn secondary small" data-status="">All</a>
+                <a class="btn secondary small" data-status="pending">Pending</a>
+                <a class="btn secondary small" data-status="approved">Approved</a>
+                <a class="btn secondary small" data-status="rejected">Rejected</a>
+            </div>
+            <div class="panel"><table id="leaveTable"></table></div>
+        </section>
+
+        <!-- PAYROLL -->
+        <section class="section" id="payroll">
+            <div class="page-header"><h1>Payroll</h1></div>
+            <div class="panel">
+                <h2>Generate Payroll Run</h2>
+                <form id="payrollGenerateForm" style="display:flex;gap:12px;align-items:flex-end;">
+                    <div><label>Month</label><input type="month" id="payrollMonth" required></div>
+                    <button type="submit" class="btn">Generate</button>
+                </form>
+                <p class="subtitle" style="margin-top:10px;">Pulls all active employees at their current basic salary and estimates EPF/SOCSO/EIS. Statutory amounts are simplified estimates — verify against official KWSP/PERKESO tables before actual submission.</p>
+            </div>
+            <div class="cards" id="payrollCards"></div>
+            <div class="panel"><h2 id="payrollRunTitle">Payroll</h2><table id="payrollTable"></table></div>
+            <div class="panel"><h2>Past Payroll Runs</h2><table id="payrollRunsTable"></table></div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="section" id="settings">
+            <div class="page-header"><h1>Settings</h1></div>
+            <div class="panel">
+                <h2>Company Branding</h2>
+                <p class="subtitle">Shown in the sidebar and used as the letterhead on generated PDFs going forward.</p>
+                <form id="settingsForm">
+                    <label>Company Name</label>
+                    <input type="text" id="settingsCompanyName" required>
+
+                    <label>Logo</label>
+                    <div style="display:flex;gap:16px;align-items:center;margin-top:6px;">
+                        <img id="settingsLogoPreview" src="" alt="" style="display:none;max-height:60px;max-width:180px;border:1px solid #eceef2;border-radius:6px;padding:4px;">
+                        <span id="settingsNoLogo" class="muted">No logo uploaded</span>
+                    </div>
+                    <input type="file" id="settingsLogoFile" accept="image/png,image/jpeg,image/svg+xml" style="margin-top:10px;">
+                    <p class="subtitle" style="margin:6px 0 0;">PNG, JPG, or SVG. Keep it under ~650KB.</p>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn">Save Settings</button>
+                        <button type="button" class="btn secondary" id="removeLogoBtn">Remove Logo</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- USERS -->
+        <section class="section" id="users">
+            <div class="page-header"><h1>Users</h1></div>
+            <div class="panel">
+                <h2>Add User</h2>
+                <form id="userForm">
+                    <div class="form-row"><div><label>Name</label><input type="text" name="name" required></div><div><label>Email</label><input type="email" name="email" required></div></div>
+                    <div class="form-row">
+                        <div><label>Password</label><input type="password" name="password" required minlength="8"></div>
+                        <div><label>Role</label>
+                            <select name="role">
+                                <option value="admin">Admin</option>
+                                <option value="staff" selected>Staff</option>
+                                <option value="viewer">Viewer</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions"><button type="submit" class="btn">Add User</button></div>
+                </form>
+            </div>
+            <div class="panel"><h2 id="usersCount">All Users</h2><table id="usersTable"></table></div>
+        </section>
+
+    </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
