@@ -2,6 +2,12 @@ import { getCurrentUser, unauthorized, forbidden } from '../_utils.js';
 
 const PUBLIC_PATHS = ['/api/login', '/api/setup'];
 
+// Customer-facing invoice links: gated by an unguessable per-invoice token
+// in the URL rather than a login session, so these must bypass auth entirely.
+function isPublicPath(pathname) {
+    return PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/api/public/');
+}
+
 // Requires admin for every method, including GET (other users' emails/roles are sensitive).
 function isAdminOnlyAlways(pathname) {
     return pathname === '/api/users' || /^\/api\/users\/\d+$/.test(pathname);
@@ -23,7 +29,7 @@ export async function onRequest(context) {
     const { request, env, next } = context;
     const url = new URL(request.url);
 
-    if (PUBLIC_PATHS.includes(url.pathname)) {
+    if (isPublicPath(url.pathname)) {
         return next();
     }
 

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+<style>
+    body { background: #f4f5f7; min-height: 100vh; }
+    .pay-page { max-width: 720px; margin: 0 auto; padding: 32px 20px 60px; }
+    .pay-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .pay-header img { max-height: 40px; max-width: 160px; border-radius: 4px; }
+    .pay-header h2 { font-size: 18px; }
+    .totals-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13.5px; }
+    .totals-row.grand { font-weight: 700; font-size: 15px; border-top: 1px solid #eceef2; margin-top: 6px; padding-top: 10px; }
+    .bank-card { border: 1px solid #eceef2; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+    .bank-card:last-child { margin-bottom: 0; }
+    .center-state { text-align: center; padding: 60px 20px; color: #6b7280; }
+</style>
+</head>
+<body>
+
+<div class="pay-page" id="payPage" style="display:none;">
+    <div class="pay-header">
+        <img id="brandLogo" style="display:none;">
+        <h2 id="brandName">My Accounting</h2>
+    </div>
+
+    <div class="panel">
+        <div class="page-header">
+            <div>
+                <h1 id="invoiceNo" style="font-size:20px;"></h1>
+                <p class="subtitle" style="margin-bottom:0;">Billed to <span id="customerName"></span></p>
+            </div>
+            <span class="badge" id="statusBadge"></span>
+        </div>
+
+        <div class="form-row">
+            <div><span class="muted">Invoice Date</span><br><span id="invoiceDate"></span></div>
+            <div><span class="muted">Due Date</span><br><span id="dueDate"></span></div>
+        </div>
+
+        <table id="itemsTable" style="margin-top:20px;"></table>
+
+        <div style="margin-top:14px; max-width:280px; margin-left:auto;">
+            <div class="totals-row"><span>Subtotal</span><span id="subtotal"></span></div>
+            <div class="totals-row"><span id="taxLabel">Tax</span><span id="taxAmount"></span></div>
+            <div class="totals-row grand"><span>Total</span><span id="total"></span></div>
+            <div class="totals-row"><span>Amount Paid</span><span id="amountPaid"></span></div>
+            <div class="totals-row grand"><span>Balance Due</span><span id="balanceDue"></span></div>
+        </div>
+
+        <p id="notesBlock" style="margin-top:16px;"></p>
+
+        <div class="form-actions">
+            <button class="btn" id="downloadPdfBtn">Download PDF</button>
+        </div>
+    </div>
+
+    <div class="panel" id="paymentsPanel" style="display:none;">
+        <h1 style="font-size:16px; margin-bottom:12px;">Payments Received</h1>
+        <table id="paymentsTable"></table>
+    </div>
+
+    <div class="panel" id="bankPanel" style="display:none;">
+        <h1 style="font-size:16px; margin-bottom:12px;">How to Pay</h1>
+        <div id="bankAccounts"></div>
+    </div>
+</div>
+
+<div class="center-state" id="loadingState">Loading invoice…</div>
+<div class="center-state" id="errorState" style="display:none;">
+    This invoice link is invalid or has been revoked. Please contact the sender for an updated link.
+</div>
+
+<script src="invoice.js"></script>
+</body>
+</html>

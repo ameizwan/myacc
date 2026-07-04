@@ -30,6 +30,7 @@ npx wrangler d1 execute accounting-db --remote --file=./migration_add_purchases.
 npx wrangler d1 execute accounting-db --remote --file=./migration_add_purchase_orders.sql
 npx wrangler d1 execute accounting-db --remote --file=./migration_add_banking.sql
 npx wrangler d1 execute accounting-db --remote --file=./migration_add_user_roles.sql
+npx wrangler d1 execute accounting-db --remote --file=./migration_add_invoice_share_links.sql
 ```
 `migration_add_ledger.sql` adds the double-entry ledger (Chart of Accounts, Journal,
 General Ledger) that Invoices/Payments/Expenses/Payroll post into automatically.
@@ -39,6 +40,8 @@ adds Purchase Orders (convert to Bill, mirroring Quotations → Invoices). `migr
 adds multiple bank accounts, a per-account register, and CSV reconciliation, replacing the
 single hardcoded Bank account used by earlier phases. `migration_add_user_roles.sql` adds
 admin/staff/viewer roles — your existing account is automatically backfilled as `admin`.
+`migration_add_invoice_share_links.sql` adds a `share_token` column to invoices so each
+one can get a no-login public link for the customer.
 Run migrations in this order — each depends on the ones before it.
 
 ## 3. Create the Pages project
@@ -81,6 +84,7 @@ Visit `https://your-project.pages.dev` and log in with the account you just crea
 Same core feature set as the PHP version, plus a full double-entry ledger:
 - **Dashboard** — revenue, outstanding, expenses, overdue count, active employees, pending leave
 - **Customers, Quotations (→ convert to invoice), Invoices (PDF), Payments, Expenses**
+- **Customer invoice links** — "Share Link" on any invoice mints a token-based public URL (`/invoice.html?token=...`) where the customer can view the invoice, its payment history, and your bank account details, and download the PDF, with no login required. "Revoke Link" invalidates it instantly; "Share Link" mints a fresh one afterward.
 - **Purchases** — Suppliers, Purchase Orders (→ convert to bill), Bills (multi-line, per-line expense/asset account), Bill Payments — the Accounts Payable mirror of Quotations/Invoices/Payments
 - **Banking** — multiple bank/cash accounts (each backed by its own ledger account), per-account register with running balance, Deposit/Withdrawal/Transfer entry, CSV bank-statement reconciliation with auto-match + manual toggle
 - **Accounting** — Chart of Accounts (CRUD, income/expense/asset/liability/equity), Journal (auto-posted entries from invoices/payments/expenses/payroll/bills/bill payments, plus manual journal entries), General Ledger
@@ -114,7 +118,6 @@ npx wrangler pages dev public --d1=DB=accounting-db
 
 ## Extending later
 - Recurring invoices
-- Customer-facing invoice/payment link
 - Inventory / product catalog
 - Multi-currency
 - Malaysia e-Invoice (LHDN) compliance

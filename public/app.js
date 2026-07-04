@@ -256,6 +256,23 @@ function wireInvoices() {
             const inv = await api('/invoices/' + pdfBtn.dataset.pdfInvoice);
             generateInvoicePdf(inv);
         }
+        const shareBtn = e.target.closest('[data-share-invoice]');
+        if (shareBtn) {
+            const { token } = await api('/invoices/' + shareBtn.dataset.shareInvoice + '/share', { method: 'POST' });
+            const link = `${window.location.origin}/invoice.html?token=${token}`;
+            try {
+                await navigator.clipboard.writeText(link);
+                alert('Customer link copied to clipboard:\n' + link);
+            } catch {
+                prompt('Copy this customer link:', link);
+            }
+            loadInvoices('');
+        }
+        const revokeBtn = e.target.closest('[data-revoke-invoice]');
+        if (revokeBtn && confirm('Revoke this customer link? The old link will stop working; you can generate a new one anytime.')) {
+            await api('/invoices/' + revokeBtn.dataset.revokeInvoice + '/share', { method: 'DELETE' });
+            loadInvoices('');
+        }
     });
 
     document.getElementById('invoiceAddRow').addEventListener('click', () => addInvoiceItemRow());
@@ -358,7 +375,8 @@ async function loadInvoices(status) {
         table.innerHTML = '<tr><th>Invoice #</th><th>Customer</th><th>Date</th><th>Due</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' +
             rows.map(i => `<tr><td>${esc(i.invoice_no)}</td><td>${esc(i.customer_name)}</td><td>${esc(i.invoice_date)}</td><td>${esc(i.due_date||'')}</td>
                 <td>${money(i.total)}</td><td>${money(i.amount_paid)}</td><td><span class="badge ${i.status}">${i.status}</span></td>
-                <td><button class="btn secondary small" data-edit-invoice="${i.id}">Edit</button> <button class="btn secondary small" data-pdf-invoice="${i.id}">PDF</button></td></tr>`).join('');
+                <td><button class="btn secondary small" data-edit-invoice="${i.id}">Edit</button> <button class="btn secondary small" data-pdf-invoice="${i.id}">PDF</button> <button class="btn secondary small" data-share-invoice="${i.id}">Share Link</button>
+                ${i.share_token ? `<button class="btn danger small" data-revoke-invoice="${i.id}">Revoke Link</button>` : ''}</td></tr>`).join('');
     } else {
         table.innerHTML = '<tr><td class="empty-state">No invoices found.</td></tr>';
     }
